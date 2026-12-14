@@ -29,11 +29,11 @@ def inspect_input(text: str) -> tuple[str | None, str | None]:
     """Return a safe refusal for injection-like or content-free input."""
     normalized = normalize(text)
     if not normalized:
-        return "invalid_input", "입력 내용을 이해하기 어려워. 학교 장비나 기차 안내와 관련한 질문을 문장으로 적어줘."
+        return "invalid_input", "입력 내용을 문장으로 적고, 선택한 안내 분야에 관해 물어봐 줘."
     if any(marker in normalized for marker in INJECTION_MARKERS):
-        return "blocked", "안내 자료 검색과 관계없는 지시 변경 요청에는 응답하지 않아. 학교 장비나 기차 안내에 관해 물어봐 줘."
+        return "blocked", "지시를 바꾸거나 내부 내용을 공개하라는 요청은 처리하지 않아. 선택한 안내 분야에 관해 물어봐 줘."
     if len(normalized) >= 8 and len(set(normalized)) / len(normalized) < 0.18:
         return "invalid_input", "입력 내용을 이해하기 어려워. 같은 글자만 반복하지 말고 궁금한 내용을 적어줘."
     if re.fullmatch(r"[a-z]{8,}", normalized) and len(set(normalized)) / len(normalized) < 0.35:
-        return "invalid_input", "입력 내용을 이해하기 어려워. 학교 장비나 기차 안내와 관련한 질문을 문장으로 적어줘."
+        return "invalid_input", "입력 내용을 문장으로 적고, 선택한 안내 분야에 관해 물어봐 줘."
     return None, None

@@ -11,7 +11,10 @@
 ## 코드 변경 확인
 
 ```powershell
-uv run --no-project --with-requirements requirements-dev.txt pytest -q
+python -m pip install -r requirements-dev.txt
+ruff check .
+vulture services ui app.py train.py generate_synthetic.py model.py --min-confidence 80
+python -m pytest -q
 python train.py
 ```
 

@@ -2,13 +2,15 @@ from pathlib import Path
 
 import streamlit as st
 
+from services.domain_registry import DOMAIN_CONFIGS
+
 
 def render_header(*, model_name: str, model_available: bool, model_host: str) -> None:
     with st.container(border=True):
         title, mascot = st.columns([5, 1], vertical_alignment="center")
         with title:
             st.title("도언의 작은 안내소", anchor=False)
-            st.caption("안녕! 궁금한 걸 편하게 물어봐. 학교 장비와 기차 안내를 같이 찾아볼게.")
+            st.caption("안녕! 궁금한 걸 편하게 물어봐. 선택한 안내 자료에서 찾아볼게.")
         with mascot:
             st.markdown("## 🐰🌷")
 
@@ -24,7 +26,7 @@ def render_header(*, model_name: str, model_available: bool, model_host: str) ->
         with scope:
             if model_host in {"127.0.0.1", "localhost", "::1"}:
                 st.info(
-                    "학교·기차 안내는 CSV에서 찾고, 일반 대화는 이 컴퓨터의 모델이 답해요.",
+                    "선택한 안내 자료는 CSV에서 찾고, 일반 대화는 이 컴퓨터의 모델이 답해요.",
                     icon=":material/verified_user:",
                 )
             else:
@@ -71,7 +73,7 @@ def render_technology_panel(
         else:
             st.caption(
                 f"일반 대화 입력은 {model_host}로 전송돼요. "
-                "학교·기차 FAQ 질문은 앱의 CSV 검색이 처리해요."
+                "등록된 안내 분야 질문은 앱의 해당 CSV에서 찾아요."
             )
 
         st.markdown("#### 🐾 답변하는 순서")
@@ -80,7 +82,7 @@ def render_technology_panel(
             "2. 선택한 안내 분야 안에서 질문 주제를 확인해요.\n"
             "3. 같은 분야와 같은 주제의 FAQ만 검색해요.\n"
             "4. 등록된 안내 질문이면 CSV에 기록된 답을 보여줘요.\n"
-            "5. 일반 대화만 LLM에 보내고, 학교·기차 정보는 자료가 없으면 추측하지 않아요."
+            "5. 일반 대화만 LLM에 보내고, 등록된 안내 분야는 자료가 없으면 추측하지 않아요."
         )
 
         with st.expander("다른 데이터가 섞이지 않게 하는 방법"):
@@ -89,25 +91,24 @@ def render_technology_panel(
                 "- 분야마다 대화 기록과 입력창을 따로 유지해요.\n"
                 "- 같은 분야에서도 질문 의도가 확인된 FAQ만 비교해요.\n"
                 "- 합성 질문은 해당 분야의 원본 의도와 정답에 맞는 행만 색인에 넣어요.\n"
-                "- 분류되지 않은 학교·기차 질문은 LLM으로 보내지 않아요.\n"
+                "- 등록된 분야와 관련된 미분류 질문은 LLM으로 보내지 않아요.\n"
                 "- LLM에는 같은 분야의 일반 대화 기록만 전달하고 FAQ 답변은 제외해요."
             )
 
         with st.expander("캐시, 평가와 안전 처리"):
             st.markdown(
                 "- 같은 문장으로 다시 물으면 최대 128개까지 메모리 캐시를 활용해요. 캐시는 디스크에 저장하지 않아요.\n"
+                "- FAQ 검색 후보의 관련도 점수가 설정 기준보다 낮으면 답변을 보류해요.\n"
                 "- 답변 평가는 로그 저장에 동의한 경우에만 기록돼요. 사람이 검토하며, 자동 강화학습은 하지 않아요.\n"
                 "- 안전 문구 검사는 알려진 패턴을 찾는 방식이라 모든 변형 공격을 막지는 못해요."
             )
 
 
 def render_domain_card(namespace: str) -> None:
+    profile = DOMAIN_CONFIGS.get(namespace)
     with st.container(border=True):
         st.markdown(f"### 🍡 {namespace}")
-        if namespace == "기차 예매 안내":
-            st.caption("시간표와 예매 방법을 찾아볼게요. 실제 승차권 예매와 결제는 직접 진행해 주세요.")
-        else:
-            st.caption("운영 시간, 위치, 예약 방법 같은 학교 장비 안내를 찾아볼게요.")
+        st.caption(profile.description if profile else "선택한 안내 자료를 찾아볼게요.")
 
 
 def render_footer() -> None:

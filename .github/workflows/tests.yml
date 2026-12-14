@@ -18,6 +18,10 @@ jobs:
           cache-dependency-path: requirements-dev.txt
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Check Python lint
+        run: ruff check .
+      - name: Check unused code
+        run: vulture services ui app.py train.py generate_synthetic.py model.py --min-confidence 80
       - name: Run tests
         run: pytest -q
       - name: Validate FAQ data and cross-validation

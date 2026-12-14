@@ -14,6 +14,7 @@ ui/
   usage.py                       Best-effort consented logging and failure notices
 
 services/
+  domain_registry.py             CSV domain settings and routing rules
   chat_service.py                UI-independent question-to-answer flow
   input_safety_service.py        Reject injection-like and malformed input
   intent_service.py              Route the selected FAQ domain and intent
@@ -52,12 +53,16 @@ The dependency direction is one way: `app.py` starts `ui.application`; UI module
 1. Inspect the input and block known instruction-override patterns or malformed text.
 2. Use the user's selected namespace and classify the FAQ intent.
 3. Query only SQLite rows matching both namespace and intent.
-4. Return the canonical answer only after the selected domain and FAQ intent have been validated. Match scores and example questions stay out of the chat UI.
+4. Return the canonical answer only after the selected domain and FAQ intent have been validated and the match score passes the configured minimum. Otherwise, withhold the answer. Match scores and example questions stay out of the chat UI.
 5. Send only general non-FAQ conversation to Qwen 3.5 4B through Ollama.
 
 ## Data isolation
 
-The selected UI namespace becomes a parameterized SQLite filter. Intent is required before retrieval. Synthetic records are included only when their intent and answer match the canonical answer from that namespace's source CSV. A query containing unsupported school or rail topics is held back from the general LLM path.
+The selected UI namespace becomes a parameterized SQLite filter. Intent is required before retrieval. Synthetic records are included only when their intent and answer match the canonical answer from that namespace's source CSV. Topic markers in the domain registry keep registered FAQ topics out of the general LLM path. Additional domains are added through the registry with keyword or entity-and-action routing rules.
+
+## Adding a domain
+
+Add a CSV and one `DomainConfig` entry with its source filename, topic markers, suggestions, routing cues, and any verified official URL. Keyword routing is suitable when a question cue maps directly to an intent. Entity-and-action routing is suitable when a destination or item and an action must both be present. The synthetic question generator uses curated paraphrases for the current school and rail datasets and source-question variations for other registered datasets. Add routing and namespace-isolation tests, then run the holdout, safety, and stratified K-fold validation before using the new source.
 
 ## Caching and feedback
 

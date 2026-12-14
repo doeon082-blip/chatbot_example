@@ -14,10 +14,10 @@ from .data_service import ensure_index, read_csv_rows
 from .intent_service import classify_intent
 from .text_utils import char_vector, normalize, word_text
 
-MIN_MATCH_SCORE = 0.14
+MIN_MATCH_SCORE = 0.08
 
 
-@lru_cache(maxsize=128)
+@lru_cache(maxsize=32)
 def _fit_question_vectors(questions: tuple[str, ...]):
     char_vectorizer = TfidfVectorizer(analyzer="char", ngram_range=(2, 5), sublinear_tf=True)
     char_documents = char_vectorizer.fit_transform(questions)
@@ -96,7 +96,9 @@ def search(
     canonical_answers = {row[1] for row in rows}
     if len(canonical_answers) != 1:
         return None, score, None
-    return next(iter(canonical_answers)), score, question if score >= 0.14 else None
+    if score < MIN_MATCH_SCORE:
+        return None, score, None
+    return next(iter(canonical_answers)), score, question
 
 
 def evaluate_holdout(db_path: Path = DB_PATH) -> tuple[int, int]:

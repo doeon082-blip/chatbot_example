@@ -25,43 +25,73 @@ def _source_training_rows(namespace: str) -> list[dict[str, str]]:
 
 
 def read_records() -> list[tuple[str, str, str, str, str]]:
-    records = []
-    for namespace in SOURCES:
-        source_rows = _source_training_rows(namespace)
+    source_rows_by_namespace = {
+        namespace: _source_training_rows(namespace)
+        for namespace in SOURCES
+    }
+    canonical_answers_by_namespace = {}
+    intent_owners: dict[str, set[str]] = {}
+    for namespace, rows in source_rows_by_namespace.items():
         answer_sets: dict[str, set[str]] = {}
-        for row in source_rows:
+        for row in rows:
             answer_sets.setdefault(row["intent"].strip(), set()).add(row["answer"].strip())
         conflicts = [intent for intent, answers in answer_sets.items() if len(answers) != 1]
         if conflicts:
             raise ValueError(f"{namespace} CSV에서 의도별 답변이 서로 다릅니다: {', '.join(conflicts)}")
         canonical_answers = {intent: next(iter(answers)) for intent, answers in answer_sets.items()}
-        files = (SOURCES[namespace][0], SYNTHETIC_SOURCE)
+        canonical_answers_by_namespace[namespace] = canonical_answers
+        for intent in canonical_answers:
+            intent_owners.setdefault(intent, set()).add(namespace)
+
+    synthetic_path = ROOT / SYNTHETIC_SOURCE
+    synthetic_rows = read_csv_rows(synthetic_path) if synthetic_path.exists() else []
+    required = {"split", "intent", "question", "answer"}
+    if synthetic_rows and not required.issubset(synthetic_rows[0]):
+        raise ValueError(f"{SYNTHETIC_SOURCE}에는 split, intent, question, answer 컬럼이 필요합니다.")
+    has_synthetic_namespace = bool(synthetic_rows and "namespace" in synthetic_rows[0])
+    if has_synthetic_namespace:
+        unknown_namespaces = {
+            row["namespace"].strip()
+            for row in synthetic_rows
+            if row["namespace"].strip() not in SOURCES
+        }
+        if unknown_namespaces:
+            raise ValueError(
+                f"{SYNTHETIC_SOURCE}에 등록되지 않은 분야가 있습니다: "
+                f"{', '.join(sorted(unknown_namespaces))}"
+            )
+
+    records = []
+    for namespace, (filename, _) in SOURCES.items():
+        canonical_answers = canonical_answers_by_namespace[namespace]
         seen: set[tuple[str, str]] = set()
-        for filename in files:
-            path = ROOT / filename
-            if not path.exists():
-                if filename == SYNTHETIC_SOURCE:
-                    continue
-                raise FileNotFoundError(f"필수 CSV 파일이 없습니다: {filename}")
-            rows = read_csv_rows(path)
-            if not rows or not {"split", "intent", "question", "answer"}.issubset(rows[0]):
-                raise ValueError(f"{filename}에는 split, intent, question, answer 컬럼이 필요합니다.")
+        files = (
+            (filename, source_rows_by_namespace[namespace]),
+            (SYNTHETIC_SOURCE, synthetic_rows),
+        )
+        for source_name, rows in files:
             for row in rows:
                 if row["split"].strip().lower() != "train":
                     continue
                 intent = row["intent"].strip()
                 question, answer = row["question"].strip(), row["answer"].strip()
-                if filename == SYNTHETIC_SOURCE and intent not in canonical_answers:
-                    continue
+                if source_name == SYNTHETIC_SOURCE:
+                    row_namespace = row.get("namespace", "").strip()
+                    if has_synthetic_namespace and row_namespace != namespace:
+                        continue
+                    if not has_synthetic_namespace and intent_owners.get(intent) != {namespace}:
+                        continue
+                    if intent not in canonical_answers:
+                        continue
                 if not question or not answer or not intent:
-                    raise ValueError(f"{filename}에 빈 intent, question, answer가 있습니다.")
+                    raise ValueError(f"{source_name}에 빈 intent, question, answer가 있습니다.")
                 if answer != canonical_answers.get(intent):
-                    raise ValueError(f"{filename}의 '{intent}' 답변이 원본 CSV와 일치하지 않습니다.")
+                    raise ValueError(f"{source_name}의 '{intent}' 답변이 원본 CSV와 일치하지 않습니다.")
                 key = (intent, normalize(question))
                 if key in seen:
                     continue
                 seen.add(key)
-                records.append((namespace, intent, question, answer, filename))
+                records.append((namespace, intent, question, answer, source_name))
     return records
 
 
@@ -92,6 +122,9 @@ def write_index(
     try:
         with connection:
             connection.execute("CREATE TABLE IF NOT EXISTS faq (id INTEGER PRIMARY KEY, namespace TEXT, intent TEXT, question TEXT, answer TEXT, source TEXT, vector TEXT)")
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_faq_namespace_intent ON faq(namespace, intent)"
+            )
             connection.execute("DELETE FROM faq")
             for namespace, intent, question, answer, source in records:
                 vector = json.dumps(dict(char_vector(question)), ensure_ascii=False)

@@ -45,11 +45,8 @@ def render_chat_history(
 
 
 def handle_chat_input(namespace: str, *, log_enabled: bool, visitor_id: str) -> None:
-    placeholder = (
-        "예: 장비 운영 시간 알려줘"
-        if namespace == "학교 장비 안내"
-        else "예: 부산행 KTX 시간표 알려줘"
-    )
+    prompt_examples = SUGGESTED_QUESTIONS[namespace]
+    placeholder = f"예: {prompt_examples[0]}" if prompt_examples else "궁금한 내용을 적어줘"
     typed_prompt = st.chat_input(placeholder, key=f"chat_prompt_{namespace}", max_chars=240)
     prompt = typed_prompt or st.session_state.pending_prompts.pop(namespace, None)
     if not prompt:

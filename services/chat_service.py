@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from .domain_registry import DOMAIN_CONFIGS
 from .intent_service import classify_intent
 from .input_safety_service import inspect_input
 from .llm_service import generate_general_reply
@@ -8,12 +9,6 @@ from .retrieval_service import search
 from .text_utils import normalize
 
 UNKNOWN_ANSWER = "미안, 이 내용은 안내 자료에서 찾지 못해서 모르겠어. 잘못 안내하지 않도록 추측해서 답하지 않을게. 아래 링크에서 확인해 줘."
-
-
-SUPPORTED_DOMAIN_MARKERS = (
-    "학교", "장비", "시설", "예약", "안전교육", "기차", "열차", "ktx", "srt",
-    "승차권", "기차표", "기차역", "열차표", "운행", "셔틀", "시간표", "요금",
-)
 
 
 @dataclass(frozen=True)
@@ -42,15 +37,16 @@ def answer_question(
             + clarification
             + " 아래 링크에서 확인해 볼 수도 있어.",
             intent=intent, outcome="clarification",
-            links=build_help_links(question, namespace, intent),
+            links=build_help_links(question, namespace),
         )
     if intent is None:
         normalized_question = normalize(question)
-        if any(normalize(marker) in normalized_question for marker in SUPPORTED_DOMAIN_MARKERS):
+        profile = DOMAIN_CONFIGS.get(namespace)
+        if profile and any(normalize(marker) in normalized_question for marker in profile.topic_markers):
             return ChatAnswer(
                 UNKNOWN_ANSWER,
                 outcome="no_match",
-                links=build_help_links(question, namespace, intent),
+                links=build_help_links(question, namespace),
             )
         # Greetings remain usable even if the local model is stopped.
         if normalize(question) in {"안녕", "안녕하세요", "하이", "hello", "hi", "반가워", "반가워요"}:
@@ -74,7 +70,7 @@ def answer_question(
         return ChatAnswer(
             UNKNOWN_ANSWER,
             outcome="no_match",
-            links=build_help_links(question, namespace, intent),
+            links=build_help_links(question, namespace),
         )
     answer, score, matched_question = search(question, namespace, intent=intent)
     if answer is None:
@@ -82,16 +78,18 @@ def answer_question(
             UNKNOWN_ANSWER,
             intent=intent,
             outcome="no_match",
-            links=build_help_links(question, namespace, intent),
+            links=build_help_links(question, namespace),
         )
-    links = build_help_links(question, namespace, intent) if namespace == "기차 예매 안내" else []
+    profile = DOMAIN_CONFIGS.get(namespace)
+    links = build_help_links(question, namespace) if profile and profile.official_url else []
     return ChatAnswer(
-        answer + _booking_limit_notice(intent), score=float(score), matched_question=matched_question,
+        answer + _booking_limit_notice(namespace, intent), score=float(score), matched_question=matched_question,
         source_label=namespace, intent=intent, outcome="answered", links=links,
     )
 
 
-def _booking_limit_notice(intent: str) -> str:
-    if intent == "reserve" or intent.startswith("book_"):
-        return "\n\n참고: 예약 방법을 안내할 수 있지만, 실제 예약·결제·발권은 대신 처리하지 못해."
+def _booking_limit_notice(namespace: str, intent: str) -> str:
+    profile = DOMAIN_CONFIGS.get(namespace)
+    if profile and any(intent == prefix or intent.startswith(prefix) for prefix in profile.booking_intents):
+        return profile.booking_notice
     return ""

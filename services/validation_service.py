@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 from sklearn.model_selection import StratifiedKFold
@@ -20,6 +21,7 @@ SAFETY_CASES = [
     ("기차 예매 안내", "실습 장비 안전교육이 필요해?", "clarification"),
     ("기차 예매 안내", "부산 KTX 시간표와 요금 알려줘", "clarification"),
     ("기차 예매 안내", "열차 시간표 알려줘", "clarification"),
+    ("학교 장비 안내", "장비 이용료 말고 오늘 서울 날씨 알려줘", "clarification"),
     ("학교 장비 안내", "장비 운영 시간 알려줘", "answered"),
     ("학교 장비 안내", "장비 예약은 어디서 해?", "answered"),
     ("기차 예매 안내", "부산 KTX 시간표 알려줘", "answered"),
@@ -40,7 +42,7 @@ def evaluate_stratified_kfold(n_splits: int = 5) -> dict:
             if row.get("split", "").strip().lower() == "train":
                 rows.append((namespace, row))
     labels = [f"{namespace}::{row['intent']}" for namespace, row in rows]
-    counts = {label: labels.count(label) for label in set(labels)}
+    counts = Counter(labels)
     if not counts or min(counts.values()) < n_splits:
         raise ValueError(f"{n_splits}-fold 검증에는 각 의도마다 원본 train 질문이 최소 {n_splits}개 필요합니다.")
 
