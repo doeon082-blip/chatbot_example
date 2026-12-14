@@ -2,9 +2,15 @@
 
 ```text
 app.py
-  Streamlit layout, chat history, opt-in logging and answer feedback
+  Page configuration, model warm-up and application entry point
+
 ui/
-  components.py                  Streamlit-native header, suggestions, detail panel and chat message
+  application.py                 Page-level composition and ordered rendering
+  sidebar.py                     Domain selection, consent, index refresh and user guide
+  chat_panel.py                  Suggestions, chat history, input handling and feedback
+  components.py                  Header, technical details, domain card and license footer
+  session.py                     Anonymous session ID and per-domain chat lifecycle
+  constants.py                   Welcome messages and suggested questions
 
 services/
   chat_service.py                UI-independent question-to-answer flow
@@ -13,7 +19,7 @@ services/
   retrieval_service.py           Filter by domain + intent; rank FAQ matches
   llm_service.py                 Local/remote Ollama adapter for general chat
   link_service.py                Official and query-specific fallback links
-
+  maintenance_service.py         Rebuild the FAQ index and run its validation
   config.py                      Data namespaces and local file paths
   data_service.py                CSV validation, canonical-answer checks, SQLite index
   synthetic_service.py           Generate fact-preserving FAQ question variants
@@ -21,9 +27,20 @@ services/
   usage_log_service.py           Consent-based metadata and feedback events
   validation_service.py          Holdout, stratified K-fold and safety checks
 
+train.py
+  CLI that calls the same maintenance service used by the Streamlit sidebar
+
+generate_synthetic.py
+  CLI for generating the synthetic question file only
+
+model.py
+  Compatibility imports for older callers; it does not contain or train an LLM
+
 tests/
   test_chat_service.py           Routing, safety, cache, booking, logs, data isolation
 ```
+
+The dependency direction is one way: `app.py` starts `ui.application`; UI modules call services; service modules call data, intent, retrieval, logging and model adapters. Services never depend on UI modules. Chat history and input widgets are kept separate per FAQ domain. Index generation and validation share `maintenance_service.py` so the CLI and sidebar use the same workflow. The older `model.py` module only re-exports service functions for compatibility; new code imports directly from `services/`.
 
 ## Answer flow
 

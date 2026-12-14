@@ -1,31 +1,6 @@
-from __future__ import annotations
-
-from collections.abc import Callable
+from pathlib import Path
 
 import streamlit as st
-
-from services.config import SOURCES
-
-SAMPLES = {
-    "학교 장비 안내": [
-        "장비 운영 시간 알려줘",
-        "장비 예약은 어디서 해?",
-        "안전교육을 들어야 해?",
-    ],
-    "기차 예매 안내": [
-        "부산행 KTX 예매 방법을 알려줘",
-        "대구행 시간표 알려줘",
-        "광주 가는 요금이 궁금해",
-    ],
-}
-
-WELCOME_MESSAGES = [
-    "안녕! 도언이야 🐰 학교 장비랑 기차 안내 중 뭐가 궁금해? 아래 예시를 눌러도 좋아!",
-    "반가워! 오늘은 어떤 걸 같이 알아볼까? 🌷 궁금한 내용을 편하게 적어줘!",
-    "어서 와~ 🍀 안내 분야를 고른 다음 질문하면 내가 자료에서 찾아볼게!",
-    "안녕안녕! 🧸 질문이 잘 안 떠오르면 아래 귀여운 예시 버튼부터 눌러봐!",
-    "도언 등장! ✨ 자료에 없는 건 아는 척하지 않고 모른다고 말해줄게. 무엇이 궁금해?",
-]
 
 
 def render_header(*, model_name: str, model_available: bool, model_host: str) -> None:
@@ -42,15 +17,25 @@ def render_header(*, model_name: str, model_available: bool, model_host: str) ->
             if model_available:
                 st.success(f"일반 대화 모델 사용 가능 · {model_name}", icon=":material/smart_toy:")
             else:
-                st.warning("일반 대화 모델에 연결되지 않았어요. FAQ 안내는 계속 사용할 수 있어요.", icon=":material/cloud_off:")
+                st.warning(
+                    "일반 대화 모델에 연결되지 않았어요. FAQ 안내는 계속 사용할 수 있어요.",
+                    icon=":material/cloud_off:",
+                )
         with scope:
             if model_host in {"127.0.0.1", "localhost", "::1"}:
-                st.info("학교·기차 안내는 CSV에서 찾고, 일반 대화는 이 컴퓨터의 모델이 답해요.", icon=":material/verified_user:")
+                st.info(
+                    "학교·기차 안내는 CSV에서 찾고, 일반 대화는 이 컴퓨터의 모델이 답해요.",
+                    icon=":material/verified_user:",
+                )
             else:
-                st.info(f"일반 대화 입력은 설정된 모델 서버({model_host})로 전송돼요.", icon=":material/info:")
+                st.info(
+                    f"일반 대화 입력은 설정된 모델 서버({model_host})로 전송돼요.",
+                    icon=":material/info:",
+                )
 
     st.warning(
-        "안내가 틀리거나 오래됐을 수 있어요. 예약 방법은 알려주지만 실제 예약이나 결제는 대신하지 않아요. 중요한 내용은 공식 안내처에서 확인해 주세요.",
+        "안내가 틀리거나 오래됐을 수 있어요. 예약 방법은 알려주지만 실제 예약이나 결제는 대신하지 않아요. "
+        "중요한 내용은 공식 안내처에서 확인해 주세요.",
         icon=":material/lightbulb:",
     )
 
@@ -72,7 +57,8 @@ def render_technology_panel(
             "| pandas | 원본 CSV와 합성 질문 CSV를 읽고 열을 검사해요. |\n"
             "| scikit-learn | 문자·단어 TF-IDF와 코사인 점수로 FAQ 후보를 찾고, 문서 벡터는 재사용해요. |\n"
             "| SQLite | 안내 분야와 의도별 FAQ 색인을 로컬 파일로 관리해요. |\n"
-            f"| Ollama + `{model_name}` | {'이 컴퓨터' if is_local_model else '설정된 모델 서버'}에서 일반 대화를 처리해요. |"
+            f"| Ollama + `{model_name}` | "
+            f"{'이 컴퓨터' if is_local_model else '설정된 모델 서버'}에서 일반 대화를 처리해요. |"
         )
 
         if model_available:
@@ -83,7 +69,10 @@ def render_technology_panel(
         if is_local_model:
             st.caption("일반 대화는 로컬 Ollama로 전달돼요. 외부 모델 서버로 보내지 않습니다.")
         else:
-            st.caption(f"일반 대화 입력은 {model_host}로 전송돼요. 학교·기차 FAQ 질문은 앱의 CSV 검색이 처리해요.")
+            st.caption(
+                f"일반 대화 입력은 {model_host}로 전송돼요. "
+                "학교·기차 FAQ 질문은 앱의 CSV 검색이 처리해요."
+            )
 
         st.markdown("#### 🐾 답변하는 순서")
         st.markdown(
@@ -97,10 +86,11 @@ def render_technology_panel(
         with st.expander("다른 데이터가 섞이지 않게 하는 방법"):
             st.markdown(
                 "- 선택한 분야를 SQLite 검색 조건으로 고정해요.\n"
+                "- 분야마다 대화 기록과 입력창을 따로 유지해요.\n"
                 "- 같은 분야에서도 질문 의도가 확인된 FAQ만 비교해요.\n"
                 "- 합성 질문은 해당 분야의 원본 의도와 정답에 맞는 행만 색인에 넣어요.\n"
                 "- 분류되지 않은 학교·기차 질문은 LLM으로 보내지 않아요.\n"
-                "- LLM은 등록 FAQ 답을 다시 쓰지 않도록 분리했어요."
+                "- LLM에는 같은 분야의 일반 대화 기록만 전달하고 FAQ 답변은 제외해요."
             )
 
         with st.expander("캐시, 평가와 안전 처리"):
@@ -111,51 +101,21 @@ def render_technology_panel(
             )
 
 
-def render_suggestions(namespace: str) -> None:
-    st.markdown("### 🍓 이렇게 물어볼 수 있어요")
-    st.caption("질문 카드를 누르면 채팅창에 바로 물어봐요.")
-    cols = st.columns(3)
-    for index, (col, prompt) in enumerate(zip(cols, SAMPLES[namespace])):
-        with col:
-            with st.container(border=True):
-                st.markdown(f"**{prompt}**")
-                if st.button(
-                    "이 질문하기",
-                    key=f"sample_{namespace}_{index}",
-                    icon=":material/chat_bubble_outline:",
-                    width="stretch",
-                ):
-                    st.session_state.pending_prompt = prompt
-
-
-def render_chat_message(
-    item: dict,
-    index: int,
-    *,
-    namespace: str,
-    log_enabled: bool,
-    visitor_id: str,
-    feedback_callback: Callable[..., None],
-) -> None:
-    avatar = "🐰" if item["role"] == "assistant" else None
-    with st.chat_message(item["role"], avatar=avatar):
-        if item["role"] == "assistant":
-            st.code(item["content"], language=None, wrap_lines=True)
-            if item.get("links"):
-                st.caption("🌼 더 확인하고 싶다면")
-                message_id = item.get("id", f"history_{index}")
-                for link_index, link in enumerate(item["links"]):
-                    st.link_button(
-                        link["label"],
-                        link["url"],
-                        key=f"help_{message_id}_{link_index}",
-                    )
-            if item.get("outcome") and item.get("id") and log_enabled:
-                st.feedback(
-                    "thumbs",
-                    key=f"feedback_{item['id']}",
-                    on_change=feedback_callback,
-                    args=(item["id"], namespace, visitor_id, item.get("intent", "")),
-                )
+def render_domain_card(namespace: str) -> None:
+    with st.container(border=True):
+        st.markdown(f"### 🍡 {namespace}")
+        if namespace == "기차 예매 안내":
+            st.caption("시간표와 예매 방법을 찾아볼게요. 실제 승차권 예매와 결제는 직접 진행해 주세요.")
         else:
-            st.write(item["content"])
+            st.caption("운영 시간, 위치, 예약 방법 같은 학교 장비 안내를 찾아볼게요.")
+
+
+def render_footer() -> None:
+    left, right = st.columns([3, 1])
+    with left:
+        st.caption("🐣 안내가 틀릴 수도 있어요. 중요한 내용은 공식 안내처에서 확인해 주세요.")
+    with right:
+        st.caption("© 2026 · MIT License")
+    with st.expander("MIT 라이선스 전문"):
+        license_text = Path(__file__).resolve().parents[1].joinpath("LICENSE").read_text(encoding="utf-8")
+        st.code(license_text, language=None, wrap_lines=True)

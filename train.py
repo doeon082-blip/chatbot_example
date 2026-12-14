@@ -3,9 +3,7 @@ import argparse
 from pathlib import Path
 
 from services.config import DB_PATH
-from services.data_service import build_index
-from services.synthetic_service import generate_synthetic
-from services.validation_service import validate_pipeline
+from services.maintenance_service import rebuild_faq_index
 
 
 def main() -> None:
@@ -15,20 +13,19 @@ def main() -> None:
     args = parser.parse_args()
     if args.folds < 2:
         parser.error("--folds는 2 이상이어야 합니다.")
-    generate_synthetic()
-    count = build_index(Path(args.output))
-    print(f"검색 인덱스 준비 완료: {count}개 FAQ → {args.output}")
-    report = validate_pipeline(args.folds, Path(args.output))
+    result = rebuild_faq_index(db_path=Path(args.output), n_splits=args.folds)
+    print(f"검색 인덱스 준비 완료: {result.faq_count}개 FAQ → {args.output}")
+    report = result.validation
     if report["holdout_total"]:
         print(
             f"원본 CSV 보류 질문 정확 일치율: {report['holdout_correct']}/"
             f"{report['holdout_total']} ({report['holdout_accuracy']:.1%})"
         )
     cv = report["cross_validation"]
-    for result in cv["folds"]:
+    for fold in cv["folds"]:
         print(
-            f"Fold {result['fold']}: 정답 {result['correct']}/{result['total']} "
-            f"({result['accuracy']:.1%}), 응답 커버리지 {result['coverage']:.1%}"
+            f"Fold {fold['fold']}: 정답 {fold['correct']}/{fold['total']} "
+            f"({fold['accuracy']:.1%}), 응답 커버리지 {fold['coverage']:.1%}"
         )
     print(
         f"{args.folds}-fold 전체: 정답 {cv['correct']}/{cv['total']} "
