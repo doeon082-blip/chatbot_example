@@ -1,10 +1,18 @@
 [theme]
 base = "light"
-primaryColor = "#C77D0A"
-backgroundColor = "#FFF9EB"
-secondaryBackgroundColor = "#F6E7C1"
-textColor = "#3B2A1A"
-baseRadius = "0.75rem"
+primaryColor = "#8A3658"
+backgroundColor = "#FFF8F7"
+secondaryBackgroundColor = "#F6E8ED"
+textColor = "#3A2730"
+linkColor = "#7A314F"
+borderColor = "#E8CED8"
+baseRadius = "large"
+buttonRadius = "full"
+font = "sans-serif"
+headingFont = "serif"
+showWidgetBorder = true
+paddingTop = "1.5rem"
+paddingBottom = "2rem"
 
 [server]
 headless = true

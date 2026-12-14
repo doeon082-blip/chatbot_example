@@ -37,10 +37,21 @@ def test_unclassified_school_question_stays_out_of_llm() -> None:
 
 
 def test_general_conversation_uses_llm() -> None:
+    history = [
+        {"role": "user", "content": "기차 질문", "namespace": TRAIN, "context_scope": "faq"},
+        {"role": "assistant", "content": "기차 FAQ 답변", "namespace": TRAIN, "context_scope": "faq"},
+        {"role": "user", "content": "이전 퀴즈", "namespace": SCHOOL, "context_scope": "general_chat"},
+        {"role": "assistant", "content": "수수께끼 답", "namespace": SCHOOL, "context_scope": "general_chat"},
+        {"role": "user", "content": "학교 FAQ 답변", "namespace": SCHOOL, "context_scope": "faq"},
+        {"role": "assistant", "content": "학교 장비 사실", "namespace": SCHOOL, "context_scope": "faq"},
+    ]
     with patch.object(chat_service, "classify_intent", return_value=(None, None)):
         with patch.object(chat_service, "generate_general_reply", return_value="재미있는 퀴즈야!") as llm:
-            result = chat_service.answer_question("넌센스 퀴즈 내줘", SCHOOL)
-    llm.assert_called_once()
+            result = chat_service.answer_question("넌센스 퀴즈 내줘", SCHOOL, history=history)
+    llm.assert_called_once_with("넌센스 퀴즈 내줘", [
+        {"role": "user", "content": "이전 퀴즈"},
+        {"role": "assistant", "content": "수수께끼 답"},
+    ])
     assert result.outcome == "general_chat"
     assert result.text == "재미있는 퀴즈야!"
 

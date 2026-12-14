@@ -90,7 +90,11 @@ def generate_synthetic() -> None:
     if len({(r["intent"], normalize(r["question"])) for r in rows}) != 1000:
         raise ValueError("합성 질문 중복이 있어 1,000개를 만들지 못했습니다.")
     with OUT.open("w", encoding="utf-8-sig", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=["split", "intent", "question", "answer"])
+        writer = csv.DictWriter(
+            file,
+            fieldnames=["split", "intent", "question", "answer"],
+            lineterminator="\n",
+        )
         writer.writeheader()
         writer.writerows(rows)
     print(f"{OUT.name}: {len(rows)}개 생성 완료")

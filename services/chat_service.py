@@ -58,7 +58,17 @@ def answer_question(
                 "안녕! 나는 도언이야. 궁금한 걸 편하게 물어봐.",
                 outcome="general_chat",
             )
-        general_reply = generate_general_reply(question, history)
+        # Only carry ordinary conversation from the currently selected domain.
+        # FAQ answers and turns from another domain must not enter LLM context.
+        general_history = [
+            {"role": item["role"], "content": item["content"]}
+            for item in (history or [])
+            if item.get("namespace") == namespace
+            and item.get("context_scope") == "general_chat"
+            and item.get("role") in {"user", "assistant"}
+            and isinstance(item.get("content"), str)
+        ][-4:]
+        general_reply = generate_general_reply(question, general_history)
         if general_reply:
             return ChatAnswer(general_reply, outcome="general_chat")
         return ChatAnswer(

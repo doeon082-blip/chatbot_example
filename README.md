@@ -1,6 +1,6 @@
 # 도언의 작은 안내소
 
-학교 장비 FAQ와 기차 안내 FAQ를 분리해 검색하는 Streamlit 챗봇입니다. FAQ 답변은 CSV 원문에서 가져오고, 등록된 FAQ에 없는 일반 대화는 로컬 Ollama의 Qwen 3.5 4B 모델이 담당합니다.
+학교 장비 FAQ와 기차 안내 FAQ를 분리해 검색하는 Streamlit 챗봇입니다. FAQ 답변은 CSV 원문에서 가져오고, 등록된 FAQ에 없는 일반 대화는 설정된 Ollama의 Qwen 3.5 4B 모델이 담당합니다.
 
 ## 주요 기능
 
@@ -23,8 +23,10 @@
 | 데이터 읽기 | pandas | UTF-8 CSV를 읽고 필수 열과 원본 행을 검증 |
 | FAQ 검색 | scikit-learn | 문자 2~5그램과 단어 1~2그램 TF-IDF, 코사인 유사도 및 단어 포함률을 함께 사용 |
 | 색인 | SQLite | FAQ의 분야, 의도, 질문, 정답과 문자 벡터를 로컬 `faq_vectors.sqlite3`에 저장 |
-| 대화 모델 | Ollama + Qwen 3.5 4B | 로컬 추론. 앱은 Ollama의 HTTP API를 Python 표준 라이브러리로 호출 |
+| 대화 모델 | Ollama + Qwen 3.5 4B | 기본은 로컬 추론. 앱은 설정된 Ollama HTTP API를 Python 표준 라이브러리로 호출 |
 | 검증 | pytest, StratifiedKFold | 서비스 단위 테스트, 원본 보류 데이터 평가, 5겹 교차검증, 안전 동작 확인 |
+
+화면은 Streamlit의 기본 채팅, 컨테이너, 컬럼, 버튼, 안내 상자와 테마 설정으로 구성하며, 커스텀 HTML/CSS는 사용하지 않습니다.
 
 내부 계산에 쓰는 유사도 점수와 매칭 예시는 사용자 화면에 표시하지 않습니다. 이 프로젝트의 검색 색인은 일반적인 외부 벡터 데이터베이스가 아니라 SQLite에 저장한 특성 벡터와 scikit-learn 계산으로 구성합니다.
 
