@@ -1,3 +1,4 @@
+import sqlite3
 from urllib.parse import urlsplit
 
 import streamlit as st
@@ -8,11 +9,13 @@ from .chat_panel import handle_chat_input, render_chat_history, render_suggestio
 from .components import render_domain_card, render_footer, render_header, render_technology_panel
 from .session import initialize_session
 from .sidebar import render_sidebar
+from .usage import render_usage_warning
 
 
 def run_application() -> None:
     visitor_id = initialize_session()
     sidebar = render_sidebar()
+    render_usage_warning()
 
     model_available, _ = model_status()
     model_host = urlsplit(OLLAMA_URL).hostname or "알 수 없는 서버"
@@ -50,6 +53,6 @@ def _ensure_faq_index() -> None:
     try:
         with st.spinner("안내 자료를 준비하고 있어요…"):
             ensure_index()
-    except (OSError, ValueError, KeyError) as exc:
+    except (sqlite3.Error, OSError, ValueError, KeyError) as exc:
         st.error(f"CSV나 FAQ 색인을 확인해 주세요. ({exc})")
         st.stop()

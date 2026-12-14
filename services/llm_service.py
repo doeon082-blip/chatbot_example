@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
-import hashlib
 import time
 from collections import OrderedDict
 from urllib.error import URLError
@@ -117,7 +117,7 @@ def generate_general_reply(question: str, history: list[dict[str, str]] | None =
 
 
 def model_status() -> tuple[bool, str]:
-    """Report whether the configured model is available in the local Ollama service."""
+    """Report whether the configured model is available in the Ollama service."""
     global _status_cache_value, _status_cache_checked, _status_cache_key
     now = time.monotonic()
     key = (OLLAMA_URL, MODEL_NAME)

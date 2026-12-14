@@ -1,3 +1,4 @@
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -5,8 +6,9 @@ import streamlit as st
 
 from services.config import SOURCES
 from services.maintenance_service import rebuild_faq_index
-from services.usage_log_service import LOG_PATH, log_usage
+from services.usage_log_service import LOG_PATH
 from .session import reset_chat
+from .usage import record_optional_usage
 
 
 @dataclass(frozen=True)
@@ -36,7 +38,12 @@ def render_sidebar() -> SidebarOptions:
             ),
         )
         if log_enabled and "usage_session_started" not in st.session_state:
-            log_usage(st.session_state.visitor_id, "session_start", namespace, outcome="started")
+            record_optional_usage(
+                st.session_state.visitor_id,
+                "session_start",
+                namespace,
+                outcome="started",
+            )
             st.session_state.usage_session_started = True
 
         with st.expander("로그에 저장되는 내용"):
@@ -87,5 +94,5 @@ def _refresh_index() -> None:
                         f"Fold {issue['fold']} · {issue['intent']} · "
                         f"{issue['reason']}: {issue['question']}"
                     )
-    except (OSError, ValueError, KeyError) as exc:
+    except (sqlite3.Error, OSError, ValueError, KeyError) as exc:
         st.error(f"FAQ를 갱신하지 못했어요. CSV의 열과 답변을 확인해 주세요. ({exc})")

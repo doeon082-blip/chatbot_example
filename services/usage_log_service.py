@@ -17,11 +17,13 @@ def log_usage(
     intent: str = "",
     outcome: str = "",
     log_path: Path = LOG_PATH,
-) -> None:
+) -> bool:
     """Append consented operational metadata without text or similarity scores."""
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(log_path, timeout=10)
+    connection = None
+    succeeded = False
     try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(log_path, timeout=2)
         with connection:
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS usage_events (
@@ -47,5 +49,13 @@ def log_usage(
                     outcome,
                 ),
             )
+        succeeded = True
+    except (OSError, sqlite3.Error):
+        succeeded = False
     finally:
-        connection.close()
+        if connection is not None:
+            try:
+                connection.close()
+            except sqlite3.Error:
+                succeeded = False
+    return succeeded

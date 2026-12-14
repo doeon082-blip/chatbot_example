@@ -1,11 +1,12 @@
+import sqlite3
 from uuid import uuid4
 
 import streamlit as st
 
-from services.chat_service import answer_question
-from services.usage_log_service import log_usage
+from services.chat_service import ChatAnswer, answer_question
 from .constants import SUGGESTED_QUESTIONS
-from .session import conversation_for
+from .session import conversation_for, queue_prompt, trim_conversation
+from .usage import record_optional_usage
 
 
 def render_suggestions(namespace: str) -> None:
@@ -22,7 +23,7 @@ def render_suggestions(namespace: str) -> None:
                     icon=":material/chat_bubble_outline:",
                     width="stretch",
                 ):
-                    st.session_state.pending_prompt = prompt
+                    queue_prompt(namespace, prompt)
 
 
 def render_chat_history(
@@ -50,7 +51,7 @@ def handle_chat_input(namespace: str, *, log_enabled: bool, visitor_id: str) -> 
         else "예: 부산행 KTX 시간표 알려줘"
     )
     typed_prompt = st.chat_input(placeholder, key=f"chat_prompt_{namespace}", max_chars=240)
-    prompt = typed_prompt or st.session_state.pop("pending_prompt", None)
+    prompt = typed_prompt or st.session_state.pending_prompts.pop(namespace, None)
     if not prompt:
         return
 
@@ -62,12 +63,19 @@ def handle_chat_input(namespace: str, *, log_enabled: bool, visitor_id: str) -> 
     }
     messages = conversation_for(namespace)
     messages.append(user_message)
-    result = answer_question(prompt, namespace, history=messages[:-1])
+    try:
+        with st.spinner("도언이 안내 내용을 살펴보고 있어요…"):
+            result = answer_question(prompt, namespace, history=messages[:-1])
+    except (sqlite3.Error, OSError, ValueError, KeyError):
+        result = ChatAnswer(
+            "안내 자료를 불러오지 못했어. 잠시 뒤 다시 시도하거나 왼쪽의 ‘CSV와 FAQ 다시 확인’을 눌러줘.",
+            outcome="error",
+        )
     context_scope = "general_chat" if result.outcome == "general_chat" else "faq"
     user_message["context_scope"] = context_scope
 
     if log_enabled:
-        log_usage(
+        record_optional_usage(
             visitor_id,
             "question_result",
             namespace,
@@ -84,6 +92,7 @@ def handle_chat_input(namespace: str, *, log_enabled: bool, visitor_id: str) -> 
         "namespace": namespace,
         "context_scope": context_scope,
     })
+    trim_conversation(namespace)
     st.rerun()
 
 
@@ -108,7 +117,12 @@ def _render_message(
                 "thumbs",
                 key=f"feedback_{message['id']}",
                 on_change=_record_answer_feedback,
-                args=(message["id"], message.get("namespace", namespace), visitor_id, message.get("intent", "")),
+                args=(
+                    message["id"],
+                    message.get("namespace", namespace),
+                    visitor_id,
+                    message.get("intent", ""),
+                ),
             )
 
 
@@ -116,6 +130,7 @@ def _render_help_links(message: dict, index: int) -> None:
     if not message.get("links"):
         return
     st.caption("🌼 더 확인하고 싶다면")
+    st.caption("검색 링크를 누르면 질문 내용이 검색 서비스로 전달돼요.")
     message_id = message.get("id", f"history_{index}")
     for link_index, link in enumerate(message["links"]):
         st.link_button(
@@ -134,7 +149,7 @@ def _record_answer_feedback(
     rating = st.session_state.get(f"feedback_{message_id}")
     if rating is None:
         return
-    log_usage(
+    record_optional_usage(
         visitor_id,
         "answer_feedback",
         namespace,

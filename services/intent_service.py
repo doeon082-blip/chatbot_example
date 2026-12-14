@@ -15,10 +15,15 @@ def classify_intent(query: str, namespace: str) -> tuple[str | None, str | None]
     if namespace == "학교 장비 안내":
         cues = {
             "cancel": ("취소", "철회"),
-            "training": ("안전교육", "교육", "안전수칙"),
+            "training": (
+                "안전교육", "교육", "안전수칙", "처음사용", "처음쓰", "처음이용", "첫사용",
+            ),
             "fee": ("이용료", "요금", "비용", "무료", "유료", "재료", "사용료", "얼마", "돈내야", "돈내"),
             "hours": ("운영시간", "운영", "여는시간", "닫는시간", "이용가능시간", "언제이용", "몇시", "개방시간"),
-            "location": ("위치", "주소", "장소", "몇층", "몇호", "어디에", "어디예요", "어디있", "어디로가", "찾아가는곳", "찾아가는길"),
+            "location": (
+                "위치", "주소", "장소", "건물", "몇층", "몇호", "어디에", "어디예요",
+                "어디있", "어디로가", "찾아가는곳", "찾아가는길",
+            ),
             "reserve": ("예약", "신청", "빌리"),
         }
         matches = [intent for intent, words in cues.items() if any(word in text for word in words)]

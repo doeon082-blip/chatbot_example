@@ -11,6 +11,7 @@ ui/
   components.py                  Header, technical details, domain card and license footer
   session.py                     Anonymous session ID and per-domain chat lifecycle
   constants.py                   Welcome messages and suggested questions
+  usage.py                       Best-effort consented logging and failure notices
 
 services/
   chat_service.py                UI-independent question-to-answer flow
@@ -37,7 +38,11 @@ model.py
   Compatibility imports for older callers; it does not contain or train an LLM
 
 tests/
-  test_chat_service.py           Routing, safety, cache, booking, logs, data isolation
+  test_chat_service.py           Conversation routing, safety and booking limits
+  test_intent_service.py         Natural phrasing to FAQ intent routing
+  test_llm_service.py            Cache and endpoint safety
+  test_retrieval_service.py      Namespace-isolated retrieval
+  test_usage_log_service.py      Privacy-safe logging and storage failure handling
 ```
 
 The dependency direction is one way: `app.py` starts `ui.application`; UI modules call services; service modules call data, intent, retrieval, logging and model adapters. Services never depend on UI modules. Chat history and input widgets are kept separate per FAQ domain. Index generation and validation share `maintenance_service.py` so the CLI and sidebar use the same workflow. The older `model.py` module only re-exports service functions for compatibility; new code imports directly from `services/`.
