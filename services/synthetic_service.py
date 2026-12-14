@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 from collections import defaultdict
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from .config import ROOT, SOURCES
@@ -10,6 +11,7 @@ from .text_utils import normalize
 
 OUT = ROOT / "synthetic_faq.csv"
 SYNTHETIC_COUNT = 1000
+VALIDATION_SIMILARITY_THRESHOLD = 0.85
 
 OPENERS = (
     "",
@@ -111,6 +113,7 @@ def generate_synthetic(
     answers: dict[tuple[str, str], set[str]] = defaultdict(set)
     seed_questions: dict[tuple[str, str], list[str]] = defaultdict(list)
     occupied: dict[tuple[str, str], set[str]] = defaultdict(set)
+    validation_questions: dict[tuple[str, str], list[str]] = defaultdict(list)
 
     for namespace, (filename, _) in SOURCES.items():
         source_path = ROOT / filename
@@ -122,7 +125,8 @@ def generate_synthetic(
             if not reader.fieldnames or not required.issubset(reader.fieldnames):
                 raise ValueError(f"{filename}에는 split, intent, question, answer 컬럼이 필요합니다.")
             for row in reader:
-                if (row.get("split") or "train").strip().lower() != "train":
+                split = (row.get("split") or "train").strip().lower()
+                if split not in {"train", "test"}:
                     continue
                 intent = (row.get("intent") or "").strip()
                 question = (row.get("question") or "").strip()
@@ -130,6 +134,9 @@ def generate_synthetic(
                 if not intent or not question or not answer:
                     raise ValueError(f"{filename}에 빈 intent, question, answer가 있습니다.")
                 key = (namespace, intent)
+                if split == "test":
+                    validation_questions[key].append(normalize(question))
+                    continue
                 answers[key].add(answer)
                 if normalize(question) not in occupied[key]:
                     seed_questions[key].append(question)
@@ -142,10 +149,19 @@ def generate_synthetic(
     groups = sorted(answers)
     if not groups:
         raise ValueError("합성 질문을 만들 train 행이 없습니다.")
-    variants = {
-        key: questions_for(key[0], key[1], seed_questions[key])
-        for key in groups
-    }
+    variants = {}
+    for key in groups:
+        heldout_questions = validation_questions[key]
+        candidates = questions_for(key[0], key[1], seed_questions[key])
+        variants[key] = [
+            candidate
+            for candidate in candidates
+            if not any(
+                SequenceMatcher(None, normalize(candidate), heldout).ratio()
+                >= VALIDATION_SIMILARITY_THRESHOLD
+                for heldout in heldout_questions
+            )
+        ]
     cursors = {key: 0 for key in groups}
     rows = []
     for number in range(target_count):

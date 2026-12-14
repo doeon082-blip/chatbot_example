@@ -58,7 +58,7 @@ The dependency direction is one way: `app.py` starts `ui.application`; UI module
 
 ## Data isolation
 
-The selected UI namespace becomes a parameterized SQLite filter. Intent is required before retrieval. Synthetic records are included only when their intent and answer match the canonical answer from that namespace's source CSV. Topic markers in the domain registry keep registered FAQ topics out of the general LLM path. Additional domains are added through the registry with keyword or entity-and-action routing rules.
+The selected UI namespace becomes a parameterized SQLite filter. Intent is required before retrieval. Synthetic questions use source-train intents and canonical answers; variants that duplicate or closely resemble a source test question are excluded. Synthetic records are included only when their intent and answer match the canonical answer from that namespace's source CSV. Topic markers in the domain registry keep registered FAQ topics out of the general LLM path. Additional domains are added through the registry with keyword or entity-and-action routing rules.
 
 ## Adding a domain
 
